@@ -1,0 +1,160 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "HTTPBin API",
+    "description": "A simple HTTP Request & Response Service",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://httpbin.org"
+    }
+  ],
+  "paths": {
+    "/get": {
+      "get": {
+        "operationId": "httpGet",
+        "summary": "Returns GET request data",
+        "parameters": [
+          {
+            "name": "foo",
+            "in": "query",
+            "required": false,
+            "description": "Sample query parameter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bar",
+            "in": "query",
+            "required": false,
+            "description": "Another sample query parameter",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      }
+    },
+    "/post": {
+      "post": {
+        "operationId": "httpPost",
+        "summary": "Returns POST request data",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      }
+    },
+    "/headers": {
+      "get": {
+        "operationId": "getHeaders",
+        "summary": "Returns the incoming request headers",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      }
+    },
+    "/ip": {
+      "get": {
+        "operationId": "getIp",
+        "summary": "Returns the requester's IP address",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      }
+    },
+    "/user-agent": {
+      "get": {
+        "operationId": "getUserAgent",
+        "summary": "Returns the incoming User-Agent header",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      }
+    },
+    "/status/{code}": {
+      "get": {
+        "operationId": "getStatus",
+        "summary": "Returns a response with the specified status code",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "HTTP status code to return",
+            "schema": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Response with the specified status code"
+          }
+        }
+      }
+    },
+    "/delay/{seconds}": {
+      "get": {
+        "operationId": "getDelay",
+        "summary": "Delays responding for specified seconds",
+        "parameters": [
+          {
+            "name": "seconds",
+            "in": "path",
+            "required": true,
+            "description": "Seconds to delay (max 10)",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response after delay"
+          }
+        }
+      }
+    },
+    "/uuid": {
+      "get": {
+        "operationId": "getUuid",
+        "summary": "Returns a UUID4",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      }
+    }
+  }
+}
