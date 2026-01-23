@@ -8,10 +8,14 @@ Convert OpenAPI specifications to MCP (Model Context Protocol) servers. This too
 ## Features
 
 - 🔄 **Automatic Tool Generation** - Converts OpenAPI operations to MCP tools
+- � **Dynamic API Registration** - Register and manage multiple APIs at runtime
+- 🔍 **Semantic Search** - Find relevant endpoints using natural language queries
+- 📊 **Dependency Detection** - Automatically discover endpoint dependencies
+- ⚡ **Workflow Execution** - Execute multi-step API workflows with data flow
 - 📁 **Multiple Input Sources** - Load specs from local files or URLs
 - 📋 **Format Support** - JSON, YAML, and TOML formats
 - 🔧 **Flexible Configuration** - Override base URLs, add headers, set timeouts
-- 🚀 **Zero Configuration** - Works out of the box with sensible defaults
+- 🔐 **Auth Support** - API key, Bearer token, Basic auth, OAuth2
 - 💻 **Easy Integration** - Compatible with Claude Desktop, VS Code, and any MCP client
 
 ## Installation
@@ -39,34 +43,64 @@ bun run build
 
 ## Quick Start
 
-### Basic Usage
+### Static Mode (Single API)
+
+Serve a single OpenAPI spec with pre-defined tools:
 
 ```bash
 # From a local file
-openapi-mcp ./api.yaml
+openapi-mcp serve ./api.yaml
 
 # From a URL
-openapi-mcp https://petstore3.swagger.io/api/v3/openapi.json
+openapi-mcp serve https://petstore3.swagger.io/api/v3/openapi.json
 
 # With custom base URL
-openapi-mcp ./api.yaml --base-url https://api.example.com/v2
+openapi-mcp serve ./api.yaml --base-url https://api.example.com/v2
 
 # With authentication header
-openapi-mcp ./api.yaml --header "Authorization: Bearer token123"
+openapi-mcp serve ./api.yaml --header "Authorization: Bearer token123"
 
 # With verbose logging
-openapi-mcp ./api.yaml --verbose
+openapi-mcp serve ./api.yaml --verbose
 ```
+
+### Dynamic Mode (Multiple APIs)
+
+Start in dynamic mode to register and manage multiple APIs at runtime:
+
+```bash
+# Start in dynamic mode
+openapi-mcp dynamic
+
+# With custom data directory
+openapi-mcp dynamic --data-dir ~/.my-openapi-mcp
+
+# Using the default command (no source = dynamic mode)
+openapi-mcp --dynamic
+```
+
+In dynamic mode, the server exposes these tools:
+
+| Tool | Description |
+|------|-------------|
+| `register_api` | Register a new OpenAPI spec (parses, indexes, creates embeddings) |
+| `unregister_api` | Remove a registered API |
+| `list_apis` | List all registered APIs |
+| `search_endpoints` | Semantic search for endpoints using natural language |
+| `get_endpoint` | Get detailed endpoint information |
+| `expand_dependencies` | Get endpoint with its required dependencies |
+| `execute_endpoint` | Execute a single API call |
+| `execute_workflow` | Execute multi-step API workflows |
+| `set_auth` | Configure authentication for an API |
 
 ### CLI Options
 
 ```
-Usage: openapi-mcp [options] <source>
+Usage: openapi-mcp [options] [command] [source]
 
-Convert OpenAPI specifications to MCP servers
-
-Arguments:
-  source                      OpenAPI spec file path or URL (supports JSON, YAML, TOML)
+Commands:
+  serve <source>    Start MCP server with a single OpenAPI spec (static mode)
+  dynamic           Start MCP server in dynamic mode (register APIs at runtime)
 
 Options:
   -V, --version               output the version number
@@ -75,6 +109,8 @@ Options:
   -t, --timeout <ms>          Request timeout in milliseconds (default: "30000")
   -n, --name <name>           Server name (default: "openapi-mcp")
   -v, --verbose               Enable verbose logging
+  -d, --dynamic               Start in dynamic mode (no source required)
+  --data-dir <path>           Data directory for dynamic mode
   -h, --help                  display help for command
 ```
 
@@ -84,18 +120,22 @@ Options:
 
 Add to your Claude Desktop configuration (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
 
+**Static Mode (single API):**
+
 ```json
 {
   "mcpServers": {
     "petstore": {
       "command": "openapi-mcp",
       "args": [
+        "serve",
         "https://petstore3.swagger.io/api/v3/openapi.json"
       ]
     },
     "my-api": {
       "command": "openapi-mcp",
       "args": [
+        "serve",
         "/path/to/my-api.yaml",
         "--base-url", "https://api.myservice.com",
         "--header", "Authorization: Bearer ${API_TOKEN}"
@@ -108,9 +148,30 @@ Add to your Claude Desktop configuration (`~/Library/Application Support/Claude/
 }
 ```
 
+**Dynamic Mode (multiple APIs at runtime):**
+
+```json
+{
+  "mcpServers": {
+    "api-hub": {
+      "command": "openapi-mcp",
+      "args": ["dynamic"]
+    }
+  }
+}
+```
+
+Then use natural language to interact:
+- "Register the Petstore API from https://petstore3.swagger.io/api/v3/openapi.json"
+- "Search for endpoints to create a new pet"
+- "Show me the dependencies for GET /pets/{petId}"
+- "Execute POST /pets with name='Max' and status='available'"
+
 ### VS Code with Copilot
 
 Add to your VS Code settings or `.vscode/mcp.json`:
+
+**Static Mode:**
 
 ```json
 {
@@ -118,7 +179,22 @@ Add to your VS Code settings or `.vscode/mcp.json`:
     "servers": {
       "petstore": {
         "command": "openapi-mcp",
-        "args": ["https://petstore3.swagger.io/api/v3/openapi.json"]
+        "args": ["serve", "https://petstore3.swagger.io/api/v3/openapi.json"]
+      }
+    }
+  }
+}
+```
+
+**Dynamic Mode:**
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "api-hub": {
+        "command": "openapi-mcp",
+        "args": ["dynamic"]
       }
     }
   }
@@ -137,12 +213,72 @@ You can run without installing globally:
       "args": [
         "-y",
         "@longcipher/openapi-mcp",
+        "serve",
         "https://example.com/api.yaml"
       ]
     }
   }
 }
 ```
+
+## Dynamic Mode in Detail
+
+Dynamic mode transforms openapi-mcp from a single-API server into a multi-API orchestration platform. APIs are registered at runtime, indexed for semantic search, and made available for execution.
+
+### Workflow Example
+
+1. **Register APIs:**
+   ```
+   User: Register the GitHub API from https://api.github.com/openapi.json
+   Claude: [calls register_api] ✓ Registered "GitHub API" with 245 endpoints
+   ```
+
+2. **Search for endpoints:**
+   ```
+   User: Find endpoints to list repository issues
+   Claude: [calls search_endpoints] Found:
+     - GET /repos/{owner}/{repo}/issues (0.92)
+     - GET /repos/{owner}/{repo}/issues/{issue_number} (0.85)
+   ```
+
+3. **Explore dependencies:**
+   ```
+   User: What do I need to call before GET /repos/{owner}/{repo}/issues/{issue_number}?
+   Claude: [calls expand_dependencies] Execution order:
+     1. GET /repos/{owner}/{repo}/issues (to get issue_number)
+     2. GET /repos/{owner}/{repo}/issues/{issue_number}
+   ```
+
+4. **Set authentication:**
+   ```
+   User: Set my GitHub token
+   Claude: [calls set_auth] ✓ Configured bearer authentication for GitHub API
+   ```
+
+5. **Execute:**
+   ```
+   User: Get issues for facebook/react
+   Claude: [calls execute_endpoint] Retrieved 30 issues...
+   ```
+
+### Local Embeddings
+
+Dynamic mode uses local embeddings via `@huggingface/transformers` with the `Xenova/all-MiniLM-L6-v2` model. This means:
+
+- **No API keys required** - Everything runs locally
+- **Privacy** - Your API specs never leave your machine
+- **Offline capable** - Works without internet after first model download
+- **Fast** - 384-dimensional embeddings optimized for semantic search
+
+### Data Storage
+
+By default, data is stored in `~/.openapi-mcp/`:
+- `specs/` - Raw OpenAPI specifications
+- `endpoints/` - Parsed endpoint data
+- `graphs/` - Dependency graphs
+- `vectors/` - Embedding vectors
+
+Use `--data-dir` to customize the storage location.
 
 ## Supported OpenAPI Features
 
@@ -229,6 +365,8 @@ openapi-mcp/
 │   ├── cli.ts             # CLI implementation
 │   ├── logger.ts          # Logging utilities
 │   ├── errors.ts          # Error definitions
+│   ├── types/             # Core type definitions
+│   │   └── index.ts       # Endpoint, Graph, Workflow types
 │   ├── loader/            # Spec loading module
 │   │   ├── types.ts       # OpenAPI type definitions
 │   │   ├── parser.ts      # Format detection & parsing
@@ -239,8 +377,33 @@ openapi-mcp/
 │   │   ├── types.ts       # MCP type definitions
 │   │   ├── openapi-adapter.ts
 │   │   └── index.ts
+│   ├── ingestion/         # API parsing and indexing
+│   │   ├── parser.ts      # Enhanced OpenAPI parser
+│   │   ├── graph-builder.ts # Dependency graph construction
+│   │   ├── embedder.ts    # Local embedding generation
+│   │   └── index.ts
+│   ├── stores/            # Persistence layer
+│   │   ├── spec-store.ts  # API spec storage
+│   │   ├── graph-store.ts # Dependency graph storage
+│   │   ├── vector-store.ts # Embedding vector storage
+│   │   └── index.ts
+│   ├── retrieval/         # Search and ranking
+│   │   ├── vector-search.ts # Semantic search
+│   │   ├── graph-expander.ts # Dependency expansion
+│   │   ├── reranker.ts    # Result reranking
+│   │   └── index.ts
+│   ├── execution/         # API execution
+│   │   ├── schema-formatter.ts # Endpoint formatting
+│   │   ├── auth-handler.ts # Authentication handling
+│   │   ├── http-executor.ts # HTTP request execution
+│   │   ├── workflow-executor.ts # Multi-step workflows
+│   │   └── index.ts
+│   ├── mcp/               # MCP integration
+│   │   ├── tools.ts       # Dynamic API tools
+│   │   ├── resources.ts   # API resources
+│   │   └── index.ts
 │   └── server/            # MCP server implementation
-│       ├── mcp-server.ts
+│       ├── mcp-server.ts  # Static & dynamic servers
 │       └── index.ts
 ├── tests/                 # Test files
 ├── examples/              # Example OpenAPI specs

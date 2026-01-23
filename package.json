@@ -38,6 +38,7 @@
     "url": "https://github.com/longcipher/openapi-mcp"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "@iarna/toml": "^3.0.0",
     "@modelcontextprotocol/sdk": "^1.25.3",
     "commander": "^14.0.2",

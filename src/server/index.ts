@@ -1,3 +1,8 @@
 // Server module exports
 
-export { createMCPServer, type MCPServerOptions } from "./mcp-server"
+export {
+  createDynamicMCPServer,
+  createMCPServer,
+  type DynamicMCPServerOptions,
+  type MCPServerOptions,
+} from "./mcp-server"
